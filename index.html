@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regex Pattern Generator</title>
+<meta name="description" content="Visual regex pattern builder with live testing, presets, and code export.">
+<meta property="og:title" content="Regex Pattern Generator">
+<meta property="og:description" content="Visual regex pattern builder with live testing, presets, and code export.">
+<meta property="og:type" content="website">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:#e5e7eb;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;min-height:100vh}
+.container{max-width:960px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;font-weight:700;margin-bottom:4px}
+.subtitle{color:#9ca3af;font-size:.875rem;margin-bottom:20px}
+h2{font-size:1rem;font-weight:600;margin-bottom:10px;color:#22c55e}
+.card{background:#111827;border:1px solid #1f2937;border-radius:8px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+label.row-label{font-size:.8rem;color:#9ca3af;margin-bottom:4px;display:block}
+
+/* Buttons */
+.btn{background:#1f2937;color:#e5e7eb;border:1px solid #374151;border-radius:6px;padding:6px 12px;font-size:.8rem;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:inherit}
+.btn:hover{background:#374151}
+.btn.active{background:#22c55e;color:#0a0a0a;border-color:#22c55e;font-weight:600}
+.btn.preset{font-size:.75rem}
+.btn.sm{padding:4px 8px;font-size:.75rem}
+.btn.copy-btn{background:#22c55e;color:#0a0a0a;border-color:#22c55e;font-weight:600}
+.btn.copy-btn:hover{background:#16a34a}
+.btn.danger{border-color:#ef4444;color:#ef4444}
+.btn.danger:hover{background:#ef4444;color:#0a0a0a}
+
+/* Tokens */
+.token-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #1f2937}
+.token-row:last-child{border-bottom:none}
+.token-index{color:#9ca3af;font-size:.7rem;min-width:20px}
+.token-badge{background:#1e293b;border:1px solid #334155;border-radius:4px;padding:2px 6px;font-family:'Courier New',monospace;font-size:.8rem;color:#e5e7eb}
+.token-desc{color:#9ca3af;font-size:.75rem;flex:1;min-width:100px}
+.token-actions{display:flex;gap:4px}
+
+/* Regex preview */
+.regex-preview{background:#0a0a0a;border:1px solid #1f2937;border-radius:6px;padding:12px 16px;font-family:'Courier New',monospace;font-size:1.1rem;color:#22c55e;word-break:break-all;min-height:48px;display:flex;align-items:center}
+.regex-preview .flag{color:#9ca3af;font-size:.85rem}
+.regex-preview.empty{color:#9ca3af;font-size:.85rem;font-family:system-ui,-apple-system,sans-serif}
+
+/* Test area */
+textarea{width:100%;background:#0a0a0a;border:1px solid #1f2937;border-radius:6px;padding:10px;color:#e5e7eb;font-family:'Courier New',monospace;font-size:.85rem;resize:vertical;min-height:80px}
+textarea:focus{outline:none;border-color:#22c55e}
+.match-info{font-size:.8rem;color:#9ca3af;margin-top:6px}
+.match-info strong{color:#22c55e}
+.test-output{background:#0a0a0a;border:1px solid #1f2937;border-radius:6px;padding:10px;font-family:'Courier New',monospace;font-size:.85rem;min-height:40px;white-space:pre-wrap;word-break:break-all}
+.test-output mark{background:rgba(34,197,94,.25);color:#22c55e;border-radius:2px;padding:0 1px}
+
+/* Select / input */
+select,input[type="text"],input[type="number"]{background:#0a0a0a;border:1px solid #1f2937;border-radius:6px;padding:6px 10px;color:#e5e7eb;font-size:.8rem;font-family:inherit}
+select:focus,input[type="text"]:focus,input[type="number"]:focus{outline:none;border-color:#22c55e}
+input[type="text"]{width:80px}
+input[type="number"]{width:60px}
+
+/* Export */
+.export-block{background:#0a0a0a;border:1px solid #1f2937;border-radius:6px;padding:10px;font-family:'Courier New',monospace;font-size:.8rem;color:#e5e7eb;position:relative;word-break:break-all}
+.export-block .copy-abs{position:absolute;top:6px;right:6px}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#22c55e;color:#0a0a0a;padding:8px 20px;border-radius:6px;font-size:.85rem;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:999}
+.toast.show{opacity:1}
+
+/* Responsive */
+@media(max-width:600px){
+  .container{padding:16px 8px}
+  .token-desc{min-width:60px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Regex Pattern Generator</h1>
+  <p class="subtitle">Build regex visually with live testing and code export.</p>
+
+  <!-- PRESETS -->
+  <div class="card">
+    <h2>Presets</h2>
+    <div class="row">
+      <button class="btn preset" onclick="loadPreset('email')">Email</button>
+      <button class="btn preset" onclick="loadPreset('url')">URL</button>
+      <button class="btn preset" onclick="loadPreset('phone')">Phone</button>
+      <button class="btn preset" onclick="loadPreset('date')">Date (YYYY-MM-DD)</button>
+      <button class="btn preset" onclick="loadPreset('ip')">IPv4</button>
+      <button class="btn preset" onclick="loadPreset('hex')">Hex Color</button>
+      <button class="btn preset" onclick="loadPreset('credit')">Credit Card</button>
+    </div>
+  </div>
+
+  <!-- ANCHORS & FLAGS -->
+  <div class="card">
+    <h2>Anchors &amp; Flags</h2>
+    <div class="row">
+      <button class="btn" id="fl-start" onclick="toggleFlag('start')">^ Start anchor</button>
+      <button class="btn" id="fl-end" onclick="toggleFlag('end')">$ End anchor</button>
+      <button class="btn" id="fl-i" onclick="toggleFlag('i')">Case insensitive (i)</button>
+      <button class="btn" id="fl-m" onclick="toggleFlag('m')">Multiline (m)</button>
+      <button class="btn" id="fl-g" onclick="toggleFlag('g')">Global (g)</button>
+    </div>
+  </div>
+
+  <!-- TOKEN BUILDER -->
+  <div class="card">
+    <h2>Add Token</h2>
+    <div class="row" style="margin-bottom:6px">
+      <label class="row-label">Character Class</label>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="addToken({type:'class',value:'\\d',label:'\\d (digit)'})">\\d Digits</button>
+      <button class="btn" onclick="addToken({type:'class',value:'\\D',label:'\\D (non-digit)'})">\\D Non-digit</button>
+      <button class="btn" onclick="addToken({type:'class',value:'\\w',label:'\\w (word)'})">\\w Word</button>
+      <button class="btn" onclick="addToken({type:'class',value:'\\W',label:'\\W (non-word)'})">\\W Non-word</button>
+      <button class="btn" onclick="addToken({type:'class',value:'\\s',label:'\\s (whitespace)'})">\\s Whitespace</button>
+      <button class="btn" onclick="addToken({type:'class',value:'\\S',label:'\\S (non-whitespace)'})">\\S Non-whitespace</button>
+      <button class="btn" onclick="addToken({type:'literal',value:'.',label:'. (any)'})">. Any char</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <input type="text" id="custom-class" placeholder="e.g. a-z" style="width:100px">
+      <button class="btn" onclick="addCustomClass()">Add [custom]</button>
+      <input type="text" id="literal-input" placeholder="literal text" style="width:120px">
+      <button class="btn" onclick="addLiteral()">Add literal</button>
+    </div>
+
+    <div class="row" style="margin-top:12px;margin-bottom:6px">
+      <label class="row-label">Quantifier (applies to next token, or last token if none selected)</label>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="setQuantifier('*')">* (0+)</button>
+      <button class="btn" onclick="setQuantifier('+')">+ (1+)</button>
+      <button class="btn" onclick="setQuantifier('?')">? (0-1)</button>
+      <input type="number" id="q-exact" min="0" placeholder="n" style="width:50px">
+      <button class="btn" onclick="setQuantifierN()">Exact {n}</button>
+      <input type="number" id="q-min" min="0" placeholder="n" style="width:50px">
+      <input type="number" id="q-max" min="0" placeholder="m" style="width:50px">
+      <button class="btn" onclick="setQuantifierRange()">Range {n,m}</button>
+    </div>
+
+    <div class="row" style="margin-top:12px;margin-bottom:6px">
+      <label class="row-label">Group</label>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="wrapGroup('capturing')">Capturing ( )</button>
+      <button class="btn" onclick="wrapGroup('non-capturing')">Non-capturing (?: )</button>
+      <button class="btn" onclick="wrapGroup('lookahead')">Lookahead (?= )</button>
+      <button class="btn" onclick="wrapGroup('lookbehind')">Lookbehind (?&lt;= )</button>
+    </div>
+  </div>
+
+  <!-- REGEX PREVIEW -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0">Generated Regex</h2>
+      <div style="display:flex;gap:6px">
+        <button class="btn copy-btn sm" onclick="copyRegex()">Copy Regex</button>
+        <button class="btn danger sm" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+    <div class="regex-preview" id="regex-preview"><span class="empty">Add tokens above to build your regex.</span></div>
+    <div id="explanation" style="margin-top:10px"></div>
+  </div>
+
+  <!-- TEST -->
+  <div class="card">
+    <h2>Test String</h2>
+    <textarea id="test-input" placeholder="Enter test string here..." oninput="runTest()">user@example.com and test@domain.org are emails</textarea>
+    <div class="match-info" id="match-info"></div>
+    <div class="test-output" id="test-output"></div>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="card">
+    <h2>Export</h2>
+    <div style="margin-bottom:8px">
+      <label class="row-label">JavaScript — new RegExp(...)</label>
+      <div class="export-block" id="export-js"></div>
+    </div>
+    <div style="margin-bottom:8px">
+      <label class="row-label">String literal</label>
+      <div class="export-block" id="export-string"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn copy-btn" onclick="copyExport('js')">Copy JS Code</button>
+      <button class="btn copy-btn" onclick="copyExport('string')">Copy as String</button>
+      <button class="btn" onclick="downloadTxt()">Export .txt</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+// --- State ---
+let tokens = [];
+let flags = { start: false, end: false, i: false, m: false, g: true };
+let selectedTokenIndex = -1;
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+
+function toggleFlag(f) {
+  flags[f] = !flags[f];
+  document.getElementById('fl-' + f).classList.toggle('active', flags[f]);
+  render();
+}
+
+function addToken(token) {
+  token.id = uid();
+  token.quantifier = '';
+  token.group = null; // 'capturing','non-capturing','lookahead','lookbehind'
+  tokens.push(token);
+  selectedTokenIndex = tokens.length - 1;
+  render();
+}
+
+function addCustomClass() {
+  const v = document.getElementById('custom-class').value.trim();
+  if (!v) return;
+  addToken({ type: 'class', value: '[' + v + ']', label: '[' + v + ']' });
+  document.getElementById('custom-class').value = '';
+}
+
+function addLiteral() {
+  const v = document.getElementById('literal-input').value;
+  if (!v) return;
+  const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  addToken({ type: 'literal', value: escaped, label: '"' + v + '"' });
+  document.getElementById('literal-input').value = '';
+}
+
+function setQuantifier(q) {
+  if (tokens.length === 0) return;
+  const idx = selectedTokenIndex >= 0 ? selectedTokenIndex : tokens.length - 1;
+  tokens[idx].quantifier = q;
+  render();
+}
+
+function setQuantifierN() {
+  const n = document.getElementById('q-exact').value;
+  if (n === '' || isNaN(n)) return;
+  setQuantifier('{' + parseInt(n) + '}');
+}
+
+function setQuantifierRange() {
+  const n = document.getElementById('q-min').value;
+  const m = document.getElementById('q-max').value;
+  if (n === '' || isNaN(n)) return;
+  const q = m !== '' && !isNaN(m) ? '{' + parseInt(n) + ',' + parseInt(m) + '}' : '{' + parseInt(n) + ',}';
+  setQuantifier(q);
+}
+
+function wrapGroup(type) {
+  if (tokens.length === 0) return;
+  const idx = selectedTokenIndex >= 0 ? selectedTokenIndex : tokens.length - 1;
+  tokens[idx].group = tokens[idx].group === type ? null : type;
+  render();
+}
+
+function selectToken(i) {
+  selectedTokenIndex = i;
+  render();
+}
+
+function deleteToken(i) {
+  tokens.splice(i, 1);
+  if (selectedTokenIndex >= tokens.length) selectedTokenIndex = tokens.length - 1;
+  render();
+}
+
+function moveToken(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= tokens.length) return;
+  [tokens[i], tokens[j]] = [tokens[j], tokens[i]];
+  if (selectedTokenIndex === i) selectedTokenIndex = j;
+  else if (selectedTokenIndex === j) selectedTokenIndex = i;
+  render();
+}
+
+function clearAll() {
+  tokens = [];
+  selectedTokenIndex = -1;
+  render();
+}
+
+// --- Build regex string ---
+function buildRegex() {
+  let body = '';
+  if (flags.start) body += '^';
+  for (const t of tokens) {
+    let part = t.value;
+    if (t.group === 'capturing') part = '(' + part + ')';
+    else if (t.group === 'non-capturing') part = '(?:' + part + ')';
+    else if (t.group === 'lookahead') part = '(?=' + part + ')';
+    else if (t.group === 'lookbehind') part = '(?<=' + part + ')';
+    part += t.quantifier;
+    body += part;
+  }
+  if (flags.end) body += '$';
+  return body;
+}
+
+function buildFlags() {
+  let f = '';
+  if (flags.i) f += 'i';
+  if (flags.m) f += 'm';
+  if (flags.g) f += 'g';
+  return f;
+}
+
+function escapeForStr(s) {
+  return s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function escapeForRegExpCtor(s) {
+  return s.replace(/\\/g, '\\\\');
+}
+
+// --- Render ---
+function render() {
+  const body = buildRegex();
+  const fl = buildFlags();
+
+  // Regex preview
+  const previewEl = document.getElementById('regex-preview');
+  if (tokens.length === 0 && !flags.start && !flags.end) {
+    previewEl.innerHTML = '<span class="empty">Add tokens above to build your regex.</span>';
+  } else {
+    let html = '<span style="color:#9ca3af">/</span>' +
+      (body ? escapeHtml(body) : '<span style="color:#6b7280">&#8203;</span>') +
+      '<span style="color:#9ca3af">/</span>';
+    if (fl) html += '<span class="flag">' + fl + '</span>';
+    previewEl.innerHTML = html;
+  }
+
+  // Explanation
+  const explEl = document.getElementById('explanation');
+  explEl.innerHTML = '';
+  if (tokens.length === 0 && !flags.start && !flags.end) {
+    explEl.innerHTML = '';
+  } else {
+    let parts = [];
+    if (flags.start) parts.push({ token: '^', desc: 'Start of string' });
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      let prefix = '';
+      if (t.group === 'capturing') prefix = '( ) Capturing group: ';
+      else if (t.group === 'non-capturing') prefix = '(?: ) Non-capturing group: ';
+      else if (t.group === 'lookahead') prefix = '(?= ) Lookahead: ';
+      else if (t.group === 'lookbehind') prefix = '(?<= ) Lookbehind: ';
+      let qDesc = '';
+      if (t.quantifier === '*') qDesc = ' — zero or more';
+      else if (t.quantifier === '+') qDesc = ' — one or more';
+      else if (t.quantifier === '?') qDesc = ' — zero or one';
+      else if (t.quantifier && t.quantifier.startsWith('{')) qDesc = ' — ' + t.quantifier + ' times';
+      parts.push({
+        token: (t.group && t.group !== 'capturing' ? t.group === 'non-capturing' ? '(?:' : t.group === 'lookahead' ? '(?=' : '(?<=' : '') + t.value + (t.group ? ')' : '') + t.quantifier,
+        desc: prefix + describeToken(t) + qDesc,
+        index: i,
+        selected: i === selectedTokenIndex
+      });
+    }
+    if (flags.end) parts.push({ token: '$', desc: 'End of string' });
+    explEl.innerHTML = '<div style="margin-top:4px">' + parts.map((p, idx) => {
+      const isToken = p.index !== undefined;
+      const sel = isToken && p.selected;
+      const bg = sel ? 'background:#1e3a2e;' : '';
+      let actions = '';
+      if (isToken) {
+        actions = `<span class="token-actions">
+          <button class="btn sm" onclick="selectToken(${p.index})" title="Select">●</button>
+          <button class="btn sm" onclick="moveToken(${p.index},-1)" title="Move up">↑</button>
+          <button class="btn sm" onclick="moveToken(${p.index},1)" title="Move down">↓</button>
+          <button class="btn sm danger" onclick="deleteToken(${p.index})" title="Delete">✕</button>
+        </span>`;
+      }
+      return `<div class="token-row" style="${bg}">
+        ${isToken ? '<span class="token-index">' + (p.index + 1) + '</span>' : ''}
+        <span class="token-badge">${escapeHtml(p.token)}</span>
+        <span class="token-desc">${p.desc}</span>
+        ${actions}
+      </div>`;
+    }).join('') + '</div>';
+  }
+
+  // Exports
+  const reStr = escapeForRegExpCtor(body);
+  document.getElementById('export-js').innerHTML =
+    '<span style="color:#9ca3af">// JavaScript</span><br>new RegExp(\'' + escapeHtml(escapeForStr(body)) + "'" + (fl ? ", '" + fl + "'" : '') + ')';
+  document.getElementById('export-string').innerHTML =
+    '<span style="color:#9ca3af">// String</span><br>\'' + escapeHtml(escapeForStr(body)) + "'";
+
+  runTest();
+}
+
+function describeToken(t) {
+  const map = {
+    '\\d': 'Digit [0-9]',
+    '\\D': 'Non-digit [^0-9]',
+    '\\w': 'Word character [a-zA-Z0-9_]',
+    '\\W': 'Non-word character',
+    '\\s': 'Whitespace',
+    '\\S': 'Non-whitespace',
+    '.': 'Any character'
+  };
+  if (map[t.value]) return map[t.value];
+  if (t.value.startsWith('[')) return 'Character class ' + t.value;
+  if (t.type === 'literal') return 'Literal ' + t.label;
+  return t.value;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// --- Test ---
+function runTest() {
+  const body = buildRegex();
+  const fl = buildFlags();
+  const testStr = document.getElementById('test-input').value;
+  const outEl = document.getElementById('test-output');
+  const infoEl = document.getElementById('match-info');
+
+  if (!body) {
+    outEl.innerHTML = '';
+    infoEl.innerHTML = '';
+    return;
+  }
+  try {
+    const re = new RegExp(body, fl);
+    const matches = [...testStr.matchAll(re)];
+    if (matches.length === 0) {
+      outEl.innerHTML = escapeHtml(testStr);
+      infoEl.innerHTML = 'No matches found.';
+      return;
+    }
+    // Highlight
+    let html = '';
+    let last = 0;
+    for (const m of matches) {
+      html += escapeHtml(testStr.slice(last, m.index));
+      html += '<mark>' + escapeHtml(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    html += escapeHtml(testStr.slice(last));
+    outEl.innerHTML = html;
+    infoEl.innerHTML = '<strong>' + matches.length + '</strong> match' + (matches.length > 1 ? 'es' : '') +
+      ' found.' + (matches.length <= 10 ? ' Groups: ' + matches.map((m, i) => '<strong>' + (m[1] !== undefined ? '"' + escapeHtml(m[1]) + '"' : '—') + '</strong>').join(', ') : '');
+  } catch (e) {
+    outEl.innerHTML = '<span style="color:#ef4444">' + escapeHtml(e.message) + '</span>';
+    infoEl.innerHTML = 'Invalid regex.';
+  }
+}
+
+// --- Copy ---
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg || 'Copied!';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function copyRegex() {
+  const body = buildRegex();
+  const fl = buildFlags();
+  if (!body) return showToast('Nothing to copy');
+  navigator.clipboard.writeText('/' + body + '/' + fl).then(() => showToast('Regex copied!'));
+}
+
+function copyExport(type) {
+  const body = buildRegex();
+  const fl = buildFlags();
+  if (!body) return showToast('Nothing to copy');
+  if (type === 'js') {
+    navigator.clipboard.writeText("new RegExp('" + body.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'" + (fl ? ", '" + fl + "'" : '') + ')').then(() => showToast('JS code copied!'));
+  } else {
+    navigator.clipboard.writeText(body).then(() => showToast('String copied!'));
+  }
+}
+
+function downloadTxt() {
+  const body = buildRegex();
+  const fl = buildFlags();
+  const testStr = document.getElementById('test-input').value;
+  let txt = 'Regex: /' + body + '/' + fl + '\n\n';
+  txt += 'JavaScript:\nnew RegExp(\'' + body.replace(/\\/g, '\\\\') + '\'' + (fl ? ", '" + fl + "'" : '') + ')\n\n';
+  txt += 'Test string:\n' + testStr + '\n';
+  const blob = new Blob([txt], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'regex-pattern.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// --- Presets ---
+const PRESETS = {
+  email: {
+    flags: { start: true, end: true, i: false, m: false, g: false },
+    tokens: [
+      { type: 'class', value: '[a-zA-Z0-9._%+-]', label: '[a-zA-Z0-9._%+-]' },
+      { type: 'class', value: '+', label: '+' },
+      { type: 'literal', value: '@', label: '"@"' },
+      { type: 'class', value: '[a-zA-Z0-9.-]', label: '[a-zA-Z0-9.-]' },
+      { type: 'class', value: '+', label: '+' },
+      { type: 'literal', value: '\\.', label: '"."' },
+      { type: 'class', value: '[a-zA-Z]{2,}', label: '[a-zA-Z]{2,}' }
+    ]
+  },
+  url: {
+    flags: { start: true, end: false, i: false, m: false, g: false },
+    tokens: [
+      { type: 'literal', value: 'https?', label: '"http/https"' },
+      { type: 'literal', value: '://', label: '"://"' },
+      { type: 'class', value: '[a-zA-Z0-9.-]', label: '[a-zA-Z0-9.-]' },
+      { type: 'class', value: '+', label: '+' },
+      { type: 'literal', value: '\\.', label: '"."' },
+      { type: 'class', value: '[a-zA-Z]{2,}', label: '[a-zA-Z]{2,}' },
+      { type: 'class', value: '[/a-zA-Z0-9._%+-]*', label: '[/path...]*' }
+    ]
+  },
+  phone: {
+    flags: { start: true, end: true, i: false, m: false, g: false },
+    tokens: [
+      { type: 'literal', value: '\\+?', label: '"+ (optional)"' },
+      { type: 'class', value: '\\d', label: '\\d' },
+      { type: 'class', value: '{1,3}', label: '{1,3}' },
+      { type: 'class', value: '[-.\\s]?', label: '[-.\\s]?' },
+      { type: 'literal', value: '\\(?', label: '"( (optional)"' },
+      { type: 'class', value: '\\d{3}', label: '\\d{3}' },
+      { type: 'literal', value: '\\)?', label: '") (optional)"' },
+      { type: 'class', value: '[-.\\s]?', label: '[-.\\s]?' },
+      { type: 'class', value: '\\d{3}', label: '\\d{3}' },
+      { type: 'class', value: '[-.\\s]?', label: '[-.\\s]?' },
+      { type: 'class', value: '\\d{4}', label: '\\d{4}' }
+    ]
+  },
+  date: {
+    flags: { start: true, end: true, i: false, m: false, g: false },
+    tokens: [
+      { type: 'class', value: '\\d{4}', label: '\\d{4} (year)' },
+      { type: 'literal', value: '-', label: '"-"' },
+      { type: 'class', value: '\\d{2}', label: '\\d{2} (month)' },
+      { type: 'literal', value: '-', label: '"-"' },
+      { type: 'class', value: '\\d{2}', label: '\\d{2} (day)' }
+    ]
+  },
+  ip: {
+    flags: { start: true, end: true, i: false, m: false, g: false },
+    tokens: [
+      { type: 'class', value: '\\d{1,3}', label: '\\d{1,3}' },
+      { type: 'literal', value: '\\.', label: '"."' },
+      { type: 'class', value: '\\d{1,3}', label: '\\d{1,3}' },
+      { type: 'literal', value: '\\.', label: '"."' },
+      { type: 'class', value: '\\d{1,3}', label: '\\d{1,3}' },
+      { type: 'literal', value: '\\.', label: '"."' },
+      { type: 'class', value: '\\d{1,3}', label: '\\d{1,3}' }
+    ]
+  },
+  hex: {
+    flags: { start: true, end: true, i: true, m: false, g: false },
+    tokens: [
+      { type: 'literal', value: '#', label: '"#"' },
+      { type: 'class', value: '[0-9a-fA-F]', label: '[0-9a-fA-F]' },
+      { type: 'class', value: '{3}', label: '{3}' }
+    ]
+  },
+  credit: {
+    flags: { start: true, end: true, i: false, m: false, g: false },
+    tokens: [
+      { type: 'class', value: '\\d{4}', label: '\\d{4}' },
+      { type: 'class', value: '[-\\s]?', label: '[-\\s]?' },
+      { type: 'class', value: '\\d{4}', label: '\\d{4}' },
+      { type: 'class', value: '[-\\s]?', label: '[-\\s]?' },
+      { type: 'class', value: '\\d{4}', label: '\\d{4}' },
+      { type: 'class', value: '[-\\s]?', label: '[-\\s]?' },
+      { type: 'class', value: '\\d{4}', label: '\\d{4}' }
+    ]
+  }
+};
+
+// Presets store raw regex parts that get combined. Let's simplify: presets set the body directly.
+// Actually, let's redo presets to simply set the regex body as a single token for simplicity and correctness.
+function loadPreset(name) {
+  const presets = {
+    email: { body: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'Email' },
+    url: { body: 'https?://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}[/a-zA-Z0-9._%+-]*', flags: { start: false, end: false, i: false, m: false, g: true }, label: 'URL' },
+    phone: { body: '\\+?\\d{1,3}[-.\\s]?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'Phone' },
+    date: { body: '\\d{4}-\\d{2}-\\d{2}', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'Date' },
+    ip: { body: '\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'IPv4' },
+    hex: { body: '#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'Hex Color' },
+    credit: { body: '\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}', flags: { start: true, end: true, i: false, m: false, g: false }, label: 'Credit Card' }
+  };
+  const p = presets[name];
+  if (!p) return;
+  tokens = [];
+  flags = { ...p.flags };
+  selectedTokenIndex = -1;
+  // Set flag buttons
+  for (const f of ['start', 'end', 'i', 'm', 'g']) {
+    document.getElementById('fl-' + f).classList.toggle('active', flags[f]);
+  }
+  // Split the preset body into meaningful tokens for editing
+  addToken({ type: 'preset', value: p.body, label: p.label + ' pattern' });
+}
+
+// Init
+document.getElementById('fl-g').classList.add('active');
+render();
+</script>
+</body>
+</html>
